@@ -1,0 +1,17 @@
+﻿# Logs and runtime state
+logs/
+*.log
+sync_state.json
+
+# Backup files
+*.zip
+*.bak
+*.tmp
+
+# Visual Studio / Compiler artifacts
+.vs/
+bin/
+obj/
+*.pdb
+*.suo
+*.user

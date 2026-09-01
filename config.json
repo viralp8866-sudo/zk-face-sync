@@ -1,0 +1,18 @@
+{
+  "source": {
+    "ip": "10.205.37.19",
+    "port": 4370,
+    "password": 0
+  },
+  "target": {
+    "ip": "10.205.37.20",
+    "port": 4370,
+    "password": 0
+  },
+  "sync": {
+    "face_only": true,
+    "fingerprints": false,
+    "attendance": false,
+    "delete_target_users": false
+  }
+}
