@@ -1,11 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace ZKFaceSync
 {
     static class Program
     {
+        [DllImport("kernel32.dll")]
+        private static extern bool AttachConsole(int dwProcessId);
+        private const int ATTACH_PARENT_PROCESS = -1;
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -17,14 +22,15 @@ namespace ZKFaceSync
                 return;
             }
 
-            // CLI Headless Mode
+            // CLI Headless Mode (Attach to calling terminal output)
+            try { AttachConsole(ATTACH_PARENT_PROCESS); } catch { }
             RunCli(args);
         }
 
         static void RunCli(string[] args)
         {
             Console.WriteLine("===============================================================");
-            Console.WriteLine(" ZK FACE DATA SYNC BRIDGE v0.2 (CLI Mode) ");
+            Console.WriteLine(" ZK FACE DATA SYNC BRIDGE v0.3 (CLI Mode) ");
             Console.WriteLine("===============================================================");
 
             string configFile = "config.json";
