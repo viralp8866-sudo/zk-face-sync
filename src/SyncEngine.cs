@@ -59,7 +59,18 @@ namespace ZKFaceSync
             summary.TargetUserCount = targetUsers.Count;
             Logger.Info(string.Format("Target Device: {0} users loaded into memory.", targetUsers.Count));
 
-            // 3. Compare Both Devices & Inspect Face Templates in Real Time
+            // 3. Fast Bulk Ingestion Check (Safe single-packet read if firmware supported)
+            Dictionary<string, string> srcBulkFaces;
+            string srcBulkInfo;
+            bool srcHasBulk = sourceDevice.ReadFaceTemplatesBulk(out srcBulkFaces, out srcBulkInfo);
+            if (srcHasBulk) Logger.Info("[Source Device] " + srcBulkInfo);
+
+            Dictionary<string, string> tgtBulkFaces;
+            string tgtBulkInfo;
+            bool tgtHasBulk = targetDevice.ReadFaceTemplatesBulk(out tgtBulkFaces, out tgtBulkInfo);
+            if (tgtHasBulk) Logger.Info("[Target Device] " + tgtBulkInfo);
+
+            // 4. Compare Both Devices & Inspect Face Templates with Protection
             int current = 0;
             int total = sourceUsers.Count;
 
@@ -68,11 +79,23 @@ namespace ZKFaceSync
                 current++;
                 var srcUser = kvp.Value;
 
-                // Step A: Inspect Source Face Template (Index 50)
-                string faceTmp;
-                int faceLen;
-                int errCode;
-                bool srcHasFace = sourceDevice.ReadFaceTemplate(srcUser.EnrollNumber, 50, out faceTmp, out faceLen, out errCode);
+                // Step A: Inspect Source Face Template (Fast Cache or Safe Paced Read)
+                string faceTmp = "";
+                int faceLen = 0;
+                bool srcHasFace = false;
+
+                if (srcHasBulk && srcBulkFaces.TryGetValue(srcUser.EnrollNumber, out faceTmp))
+                {
+                    srcHasFace = !string.IsNullOrEmpty(faceTmp);
+                    faceLen = srcHasFace ? faceTmp.Length : 0;
+                }
+                else
+                {
+                    int errCode;
+                    srcHasFace = sourceDevice.ReadFaceTemplate(srcUser.EnrollNumber, 50, out faceTmp, out faceLen, out errCode);
+                    // Safe 1ms yield to prevent socket buffer exhaustion on embedded ARM/MIPS CPU
+                    System.Threading.Thread.Sleep(1);
+                }
 
                 if (srcHasFace && faceLen > 0 && !string.IsNullOrEmpty(faceTmp))
                 {
@@ -99,7 +122,7 @@ namespace ZKFaceSync
                 if (!existsOnTarget)
                 {
                     // USER IS NEW (Not present in target machine)
-                    plan.IsSelected = true; // Auto-selected for upload
+                    plan.IsSelected = true;
                     plan.TargetHasFace = false;
                     plan.TargetFaceLength = 0;
 
@@ -119,10 +142,21 @@ namespace ZKFaceSync
                 else
                 {
                     // USER ALREADY EXISTS IN TARGET MACHINE -> Compare Face & Profile
-                    string tgtFaceTmp;
-                    int tgtFaceLen;
-                    int tgtErrCode;
-                    bool tgtHasFace = targetDevice.ReadFaceTemplate(tgtUser.EnrollNumber, 50, out tgtFaceTmp, out tgtFaceLen, out tgtErrCode);
+                    string tgtFaceTmp = "";
+                    int tgtFaceLen = 0;
+                    bool tgtHasFace = false;
+
+                    if (tgtHasBulk && tgtBulkFaces.TryGetValue(tgtUser.EnrollNumber, out tgtFaceTmp))
+                    {
+                        tgtHasFace = !string.IsNullOrEmpty(tgtFaceTmp);
+                        tgtFaceLen = tgtHasFace ? tgtFaceTmp.Length : 0;
+                    }
+                    else
+                    {
+                        int tgtErrCode;
+                        tgtHasFace = targetDevice.ReadFaceTemplate(tgtUser.EnrollNumber, 50, out tgtFaceTmp, out tgtFaceLen, out tgtErrCode);
+                        System.Threading.Thread.Sleep(1);
+                    }
 
                     plan.TargetHasFace = tgtHasFace;
                     plan.TargetFaceLength = tgtFaceLen;

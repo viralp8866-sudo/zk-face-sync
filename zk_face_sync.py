@@ -190,6 +190,36 @@ class ZKDevice:
 
         return False, "", 0
 
+    def read_face_templates_bulk(self):
+        if not self.is_connected:
+            return False, {}
+
+        try:
+            ok, buffer = self.zk.SSR_GetDeviceData(self.machine_number, 524288, "userface", "*", "", "")
+            if ok and buffer:
+                bulk_faces = {}
+                lines = buffer.split("\n")
+                for line in lines:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    fields = line.split("\t")
+                    pin = ""
+                    tmp = ""
+                    for f in fields:
+                        if f.lower().startswith("pin="):
+                            pin = f[4:].strip()
+                        elif f.lower().startswith("tmp="):
+                            tmp = f[4:].strip()
+                    if pin and tmp:
+                        bulk_faces[pin] = tmp
+                if bulk_faces:
+                    return True, bulk_faces
+        except Exception:
+            pass
+
+        return False, {}
+
     def write_user(self, enroll, name, password="", privilege=0, enabled=True):
         if not self.is_connected:
             return False, "Device not connected"
@@ -319,6 +349,15 @@ def run_sync_bridge(config_file="config.json", execute=False, only_new=False, on
         print("\n[*] Comparing both machines & reading biometric face templates in real-time:")
         print("-" * 75)
 
+        # Fast Bulk Check
+        src_has_bulk, src_bulk_faces = src_dev.read_face_templates_bulk()
+        if src_has_bulk:
+            print("[+] Fast Bulk Ingestion: loaded {0} face templates from Source in 1 read.".format(len(src_bulk_faces)))
+
+        tgt_has_bulk, tgt_bulk_faces = tgt_dev.read_face_templates_bulk()
+        if tgt_has_bulk:
+            print("[+] Fast Bulk Ingestion: loaded {0} face templates from Target in 1 read.".format(len(tgt_bulk_faces)))
+
         plan = []
         new_count = 0
         face_update_count = 0
@@ -331,7 +370,18 @@ def run_sync_bridge(config_file="config.json", execute=False, only_new=False, on
 
         for uid, src_u in src_users.items():
             current += 1
-            has_face, face_tmp, face_len = src_dev.read_face_template(uid, 50)
+            face_tmp = ""
+            face_len = 0
+            has_face = False
+
+            if src_has_bulk and uid in src_bulk_faces:
+                face_tmp = src_bulk_faces[uid]
+                has_face = bool(face_tmp)
+                face_len = len(face_tmp)
+            else:
+                has_face, face_tmp, face_len = src_dev.read_face_template(uid, 50)
+                time.sleep(0.001) # Gentle socket pacing to protect embedded CPU
+
             if has_face and face_len > 0:
                 src_u["has_face"] = True
                 src_u["face_template"] = face_tmp
@@ -356,7 +406,18 @@ def run_sync_bridge(config_file="config.json", execute=False, only_new=False, on
                     current, total, uid, src_u["name"], face_status_str
                 ))
             else:
-                tgt_has_face, tgt_face_tmp, _ = tgt_dev.read_face_template(uid, 50)
+                tgt_face_tmp = ""
+                tgt_face_len = 0
+                tgt_has_face = False
+
+                if tgt_has_bulk and uid in tgt_bulk_faces:
+                    tgt_face_tmp = tgt_bulk_faces[uid]
+                    tgt_has_face = bool(tgt_face_tmp)
+                    tgt_face_len = len(tgt_face_tmp)
+                else:
+                    tgt_has_face, tgt_face_tmp, tgt_face_len = tgt_dev.read_face_template(uid, 50)
+                    time.sleep(0.001)
+
                 tgt_face_hash = compute_sha256(tgt_face_tmp) if tgt_has_face else ""
 
                 if src_u["has_face"]:

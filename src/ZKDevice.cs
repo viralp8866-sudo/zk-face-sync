@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace ZKFaceSync
@@ -182,6 +182,66 @@ namespace ZKFaceSync
             {
                 return false;
             }
+        }
+
+        public bool ReadFaceTemplatesBulk(out Dictionary<string, string> bulkFaces, out string infoMsg)
+        {
+            bulkFaces = new Dictionary<string, string>();
+            infoMsg = "";
+
+            if (!_isConnected || _zk == null)
+            {
+                infoMsg = "Device not connected.";
+                return false;
+            }
+
+            try
+            {
+                string buffer = "";
+                bool ok = false;
+                try
+                {
+                    ok = _zk.SSR_GetDeviceData(_machineNumber, ref buffer, 524288, "userface", "*", "", "");
+                }
+                catch { ok = false; }
+
+                if (ok && !string.IsNullOrEmpty(buffer))
+                {
+                    string[] lines = buffer.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string line in lines)
+                    {
+                        if (string.IsNullOrEmpty(line)) continue;
+                        string[] fields = line.Split('\t');
+                        string pin = "";
+                        string tmp = "";
+
+                        foreach (string f in fields)
+                        {
+                            if (f.StartsWith("Pin=", StringComparison.OrdinalIgnoreCase))
+                                pin = f.Substring(4).Trim();
+                            else if (f.StartsWith("Tmp=", StringComparison.OrdinalIgnoreCase))
+                                tmp = f.Substring(4).Trim();
+                        }
+
+                        if (!string.IsNullOrEmpty(pin) && !string.IsNullOrEmpty(tmp))
+                        {
+                            bulkFaces[pin] = tmp;
+                        }
+                    }
+
+                    if (bulkFaces.Count > 0)
+                    {
+                        infoMsg = string.Format("Fast Bulk Ingestion: loaded {0} face templates in 1 operation.", bulkFaces.Count);
+                        return true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                infoMsg = "Bulk query fallback: " + ex.Message;
+            }
+
+            return false;
         }
 
         public bool WriteUser(string enrollNumber, string name, string password, int privilege, bool enabled, out int errorCode, out string errorMsg)
