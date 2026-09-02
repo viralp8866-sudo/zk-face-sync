@@ -500,8 +500,8 @@ def run_sync_bridge(config_file="config.json", execute=False, only_new=False, on
                     success = True
                     err_detail = ""
 
-                    # Step 1: Create / Update Profile
-                    if p["action"] in ("CREATE_AND_FACE", "UPDATE_PROFILE"):
+                    # Step 1: Create / Ensure Profile on Target Machine
+                    if p["action"] in ("CREATE_AND_FACE", "UPDATE_FACE", "UPDATE_PROFILE"):
                         ok, msg = tgt_dev.write_user(u["enroll"], u["name"], u["password"], u["privilege"], u["enabled"])
                         if not ok:
                             success = False

@@ -311,8 +311,8 @@ namespace ZKFaceSync
                     bool success = true;
                     string detail = "";
 
-                    // Step A: Set User Profile on Target Machine
-                    if (item.Action == ActionType.CreateAndFace || item.Action == ActionType.UpdateProfile)
+                    // Step A: Set / Ensure User Profile on Target Machine
+                    if (item.Action == ActionType.CreateAndFace || item.Action == ActionType.UpdateFace || item.Action == ActionType.UpdateProfile)
                     {
                         int userErr;
                         string userErrMsg;
