@@ -546,10 +546,34 @@ def run_sync_bridge(config_file="config.json", execute=False, only_new=False, on
         tgt_dev.disconnect()
         print("[*] Disconnected from devices.")
 
+def export_to_csv(plan, csv_path):
+    import csv
+    os.makedirs(os.path.dirname(csv_path) if os.path.dirname(csv_path) else ".", exist_ok=True)
+    ts = time.strftime("%Y-%m-%d %H:%M:%S")
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["Selected", "Employee ID", "Employee Name", "Source Face", "Target Status", "Action", "Verified", "Timestamp"])
+        for p in plan:
+            u = p["user"]
+            src_face = "YES ({0}b)".format(u["face_len"]) if u["has_face"] else "NO"
+            tgt_status = "NOT IN TARGET (NEW)" if not p["target_exists"] else "PRESENT"
+            writer.writerow([
+                "YES" if p["selected"] else "NO",
+                p["id"],
+                u["name"],
+                src_face,
+                tgt_status,
+                p["desc"],
+                "YES (VERIFIED)" if p.get("verified") else "NO",
+                ts
+            ])
+    print("[+] Exported CSV report to: {0}".format(csv_path))
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="ZK Face Data Sync Bridge")
+    parser = argparse.ArgumentParser(description="ZK Face Data Sync Bridge v0.3")
     parser.add_argument("--sync", action="store_true", help="Execute synchronization (upload to target)")
     parser.add_argument("--preview", action="store_true", help="Generate preview only")
+    parser.add_argument("--export-csv", type=str, help="Path to export CSV spreadsheet")
     parser.add_argument("--only-new", action="store_true", help="Select only new users not present in target machine")
     parser.add_argument("--only-faces", action="store_true", help="Select only face updates")
     parser.add_argument("--source", type=str, help="Override source IP")

@@ -1,18 +1,22 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ZKFaceSync
 {
     public class DeviceConfig
     {
+        public string Name { get; set; }
         public string Ip { get; set; }
         public int Port { get; set; }
         public int Password { get; set; }
 
         public DeviceConfig()
         {
-            Ip = "127.0.0.1";
+            Name = "Master Time Pro";
+            Ip = "10.205.37.19";
             Port = 4370;
             Password = 0;
         }
@@ -38,12 +42,18 @@ namespace ZKFaceSync
     {
         public DeviceConfig Source { get; set; }
         public DeviceConfig Target { get; set; }
+        public List<TargetDeviceConfig> Targets { get; set; }
         public SyncOptions Sync { get; set; }
 
         public AppConfig()
         {
-            Source = new DeviceConfig { Ip = "10.205.37.19", Port = 4370, Password = 0 };
-            Target = new DeviceConfig { Ip = "10.205.37.20", Port = 4370, Password = 0 };
+            Source = new DeviceConfig { Name = "Master Time Pro", Ip = "10.205.37.19", Port = 4370, Password = 0 };
+            Target = new DeviceConfig { Name = "Cafeteria Counter 1", Ip = "10.205.37.20", Port = 4370, Password = 0 };
+            Targets = new List<TargetDeviceConfig>
+            {
+                new TargetDeviceConfig { Id = "target_1", Name = "Cafeteria Counter 1", Ip = "10.205.37.20", Port = 4370, Password = 0, Enabled = true },
+                new TargetDeviceConfig { Id = "target_2", Name = "Cafeteria Counter 2", Ip = "10.205.37.21", Port = 4370, Password = 0, Enabled = false }
+            };
             Sync = new SyncOptions();
         }
     }
@@ -62,18 +72,34 @@ namespace ZKFaceSync
             try
             {
                 string text = File.ReadAllText(filePath);
-                
-                // Parse Source
+
+                // Source
+                config.Source.Name = ExtractString(text, "source", "name", config.Source.Name);
                 config.Source.Ip = ExtractString(text, "source", "ip", config.Source.Ip);
                 config.Source.Port = ExtractInt(text, "source", "port", config.Source.Port);
                 config.Source.Password = ExtractInt(text, "source", "password", config.Source.Password);
 
-                // Parse Target
+                // Target
+                config.Target.Name = ExtractString(text, "target", "name", config.Target.Name);
                 config.Target.Ip = ExtractString(text, "target", "ip", config.Target.Ip);
                 config.Target.Port = ExtractInt(text, "target", "port", config.Target.Port);
                 config.Target.Password = ExtractInt(text, "target", "password", config.Target.Password);
 
-                // Parse Sync
+                // Parse Targets array
+                var targetsList = ParseTargetsArray(text);
+                if (targetsList.Count > 0)
+                {
+                    config.Targets = targetsList;
+                }
+                else
+                {
+                    config.Targets = new List<TargetDeviceConfig>
+                    {
+                        new TargetDeviceConfig { Id = "target_1", Name = config.Target.Name, Ip = config.Target.Ip, Port = config.Target.Port, Password = config.Target.Password, Enabled = true }
+                    };
+                }
+
+                // Sync options
                 config.Sync.FaceOnly = ExtractBool(text, "sync", "face_only", true);
                 config.Sync.Fingerprints = ExtractBool(text, "sync", "fingerprints", false);
                 config.Sync.Attendance = ExtractBool(text, "sync", "attendance", false);
@@ -95,78 +121,132 @@ namespace ZKFaceSync
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                     Directory.CreateDirectory(dir);
 
-                string json = string.Format(
-@"{{
-  ""source"": {{
-    ""ip"": ""{0}"",
-    ""port"": {1},
-    ""password"": {2}
-  }},
-  ""target"": {{
-    ""ip"": ""{3}"",
-    ""port"": {4},
-    ""password"": {5}
-  }},
-  ""sync"": {{
-    ""face_only"": {6},
-    ""fingerprints"": {7},
-    ""attendance"": {8},
-    ""delete_target_users"": {9}
-  }}
-}}",
-                    config.Source.Ip, config.Source.Port, config.Source.Password,
-                    config.Target.Ip, config.Target.Port, config.Target.Password,
-                    config.Sync.FaceOnly.ToString().ToLower(),
-                    config.Sync.Fingerprints.ToString().ToLower(),
-                    config.Sync.Attendance.ToString().ToLower(),
-                    config.Sync.DeleteTargetUsers.ToString().ToLower()
-                );
+                var sb = new StringBuilder();
+                sb.AppendLine("{");
+                sb.AppendLine("  \"source\": {");
+                sb.AppendFormat("    \"name\": \"{0}\",\n", config.Source.Name ?? "Master Time Pro");
+                sb.AppendFormat("    \"ip\": \"{0}\",\n", config.Source.Ip);
+                sb.AppendFormat("    \"port\": {0},\n", config.Source.Port);
+                sb.AppendFormat("    \"password\": {0}\n", config.Source.Password);
+                sb.AppendLine("  },");
 
-                File.WriteAllText(filePath, json);
+                sb.AppendLine("  \"target\": {");
+                sb.AppendFormat("    \"name\": \"{0}\",\n", config.Target.Name ?? "Cafeteria Counter 1");
+                sb.AppendFormat("    \"ip\": \"{0}\",\n", config.Target.Ip);
+                sb.AppendFormat("    \"port\": {0},\n", config.Target.Port);
+                sb.AppendFormat("    \"password\": {0}\n", config.Target.Password);
+                sb.AppendLine("  },");
+
+                sb.AppendLine("  \"targets\": [");
+                for (int i = 0; i < config.Targets.Count; i++)
+                {
+                    var t = config.Targets[i];
+                    sb.AppendLine("    {");
+                    sb.AppendFormat("      \"id\": \"{0}\",\n", t.Id);
+                    sb.AppendFormat("      \"name\": \"{0}\",\n", t.Name);
+                    sb.AppendFormat("      \"ip\": \"{0}\",\n", t.Ip);
+                    sb.AppendFormat("      \"port\": {0},\n", t.Port);
+                    sb.AppendFormat("      \"password\": {0},\n", t.Password);
+                    sb.AppendFormat("      \"enabled\": {0}\n", t.Enabled ? "true" : "false");
+                    sb.Append("    }");
+                    if (i < config.Targets.Count - 1) sb.Append(",");
+                    sb.AppendLine();
+                }
+                sb.AppendLine("  ],");
+
+                sb.AppendLine("  \"sync\": {");
+                sb.AppendFormat("    \"face_only\": {0},\n", config.Sync.FaceOnly ? "true" : "false");
+                sb.AppendFormat("    \"fingerprints\": {0},\n", config.Sync.Fingerprints ? "true" : "false");
+                sb.AppendFormat("    \"attendance\": {0},\n", config.Sync.Attendance ? "true" : "false");
+                sb.AppendFormat("    \"delete_target_users\": {0}\n", config.Sync.DeleteTargetUsers ? "true" : "false");
+                sb.AppendLine("  }");
+                sb.AppendLine("}");
+
+                File.WriteAllText(filePath, sb.ToString(), Encoding.UTF8);
             }
             catch (Exception ex)
             {
-                Logger.Log("CONFIG", "SAVE", "ERR", 0, "Failed to save config: " + ex.Message);
+                Logger.Log("CONFIG", "SAVE", "ERR", 0, "Failed to write config: " + ex.Message);
             }
         }
 
-        private static string ExtractSection(string json, string sectionName)
+        private static List<TargetDeviceConfig> ParseTargetsArray(string json)
         {
-            var match = Regex.Match(json, "\"" + sectionName + "\"\\s*:\\s*\\{([^\\}]+)\\}", RegexOptions.IgnoreCase);
-            return match.Success ? match.Groups[1].Value : "";
-        }
-
-        private static string ExtractString(string json, string section, string key, string defaultVal)
-        {
-            string sec = ExtractSection(json, section);
-            if (string.IsNullOrEmpty(sec)) sec = json;
-            var match = Regex.Match(sec, "\"" + key + "\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase);
-            return match.Success ? match.Groups[1].Value : defaultVal;
-        }
-
-        private static int ExtractInt(string json, string section, string key, int defaultVal)
-        {
-            string sec = ExtractSection(json, section);
-            if (string.IsNullOrEmpty(sec)) sec = json;
-            var match = Regex.Match(sec, "\"" + key + "\"\\s*:\\s*([0-9]+)", RegexOptions.IgnoreCase);
-            if (match.Success)
+            var list = new List<TargetDeviceConfig>();
+            try
             {
-                int val;
-                if (int.TryParse(match.Groups[1].Value, out val)) return val;
+                int start = json.IndexOf("\"targets\"");
+                if (start < 0) return list;
+                int arrStart = json.IndexOf('[', start);
+                int arrEnd = json.IndexOf(']', arrStart);
+                if (arrStart < 0 || arrEnd < 0) return list;
+
+                string arrText = json.Substring(arrStart, arrEnd - arrStart + 1);
+                var matches = Regex.Matches(arrText, @"\{[^{}]+\}");
+                int idx = 1;
+                foreach (Match m in matches)
+                {
+                    string obj = m.Value;
+                    var t = new TargetDeviceConfig();
+                    t.Id = ExtractSimpleString(obj, "id", "target_" + idx);
+                    t.Name = ExtractSimpleString(obj, "name", "Cafeteria " + idx);
+                    t.Ip = ExtractSimpleString(obj, "ip", "10.205.37.20");
+                    t.Port = ExtractSimpleInt(obj, "port", 4370);
+                    t.Password = ExtractSimpleInt(obj, "password", 0);
+                    t.Enabled = ExtractSimpleBool(obj, "enabled", true);
+                    list.Add(t);
+                    idx++;
+                }
             }
-            return defaultVal;
+            catch { }
+            return list;
         }
 
-        private static bool ExtractBool(string json, string section, string key, bool defaultVal)
+        private static string ExtractSimpleString(string text, string key, string def)
         {
-            string sec = ExtractSection(json, section);
-            if (string.IsNullOrEmpty(sec)) sec = json;
-            var match = Regex.Match(sec, "\"" + key + "\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase);
-            if (match.Success)
-            {
-                return match.Groups[1].Value.ToLower() == "true";
-            }
-            return defaultVal;
+            var m = Regex.Match(text, "\"" + key + "\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase);
+            return m.Success ? m.Groups[1].Value : def;
+        }
+
+        private static int ExtractSimpleInt(string text, string key, int def)
+        {
+            var m = Regex.Match(text, "\"" + key + "\"\\s*:\\s*(\\d+)", RegexOptions.IgnoreCase);
+            if (m.Success) { int val; if (int.TryParse(m.Groups[1].Value, out val)) return val; }
+            return def;
+        }
+
+        private static bool ExtractSimpleBool(string text, string key, bool def)
+        {
+            var m = Regex.Match(text, "\"" + key + "\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase);
+            if (m.Success) return m.Groups[1].Value.Equals("true", StringComparison.OrdinalIgnoreCase);
+            return def;
+        }
+
+        private static string ExtractString(string text, string section, string key, string def)
+        {
+            string sec = GetSection(text, section);
+            if (string.IsNullOrEmpty(sec)) return def;
+            return ExtractSimpleString(sec, key, def);
+        }
+
+        private static int ExtractInt(string text, string section, string key, int def)
+        {
+            string sec = GetSection(text, section);
+            if (string.IsNullOrEmpty(sec)) return def;
+            return ExtractSimpleInt(sec, key, def);
+        }
+
+        private static bool ExtractBool(string text, string section, string key, bool def)
+        {
+            string sec = GetSection(text, section);
+            if (string.IsNullOrEmpty(sec)) return def;
+            return ExtractSimpleBool(sec, key, def);
+        }
+
+        private static string GetSection(string text, string sectionName)
+        {
+            var m = Regex.Match(text, "\"" + sectionName + "\"\\s*:\\s*\\{([^\\}]*)\\}", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+            return m.Success ? m.Groups[1].Value : "";
         }
     }
 }

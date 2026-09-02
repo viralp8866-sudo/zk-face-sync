@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace ZKFaceSync
@@ -6,77 +6,89 @@ namespace ZKFaceSync
     public class ZKDevice : IDisposable
     {
         private dynamic _zk;
-        private bool _isConnected;
-        private readonly int _machineNumber;
+        private int _machineNumber = 1;
+        private bool _isConnected = false;
+        private string _ip = "";
+        private int _port = 4370;
+        private int _password = 0;
 
-        public string Ip { get; private set; }
-        public int Port { get; private set; }
-        public int Password { get; private set; }
         public bool IsConnected { get { return _isConnected; } }
+        public string Ip { get { return _ip; } }
+        public int Port { get { return _port; } }
 
         public ZKDevice(int machineNumber = 1)
         {
             _machineNumber = machineNumber;
-            _isConnected = false;
         }
 
-        private void EnsureObject()
+        private bool CreateZkInstance(out string error)
         {
-            if (_zk != null) return;
-
-            Type zkType = Type.GetTypeFromProgID("zkemkeeper.ZKEM");
-            if (zkType == null)
-            {
-                zkType = Type.GetTypeFromCLSID(new Guid("{FE9DED34-E159-408E-8490-B720A5E632C7}"));
-            }
-
-            if (zkType == null)
-            {
-                throw new InvalidOperationException("ZKEMKeeper ActiveX component (zkemkeeper.dll) is not registered on this system. Please run 'regsvr32 zkemkeeper.dll' as Administrator.");
-            }
-
-            _zk = Activator.CreateInstance(zkType);
-        }
-
-        public bool Connect(string ip, int port, int password, out int errorCode, out string errorMsg)
-        {
-            Ip = ip;
-            Port = port;
-            Password = password;
-            errorCode = 0;
-            errorMsg = "";
+            error = "";
+            if (_zk != null) return true;
 
             try
             {
-                EnsureObject();
-
-                if (_isConnected)
+                Type zkType = Type.GetTypeFromProgID("zkemkeeper.ZKEM");
+                if (zkType == null)
                 {
-                    Disconnect();
+                    zkType = Type.GetTypeFromCLSID(new Guid("00853A19-BD4B-4E38-B597-88EB5CFD39E8"));
                 }
 
-                bool connected = _zk.Connect_Net(ip, port);
-                if (!connected)
+                if (zkType == null)
                 {
-                    try { _zk.GetLastError(ref errorCode); } catch { }
-                    errorMsg = string.Format("Connect_Net returned false. SDK Error Code: {0}", errorCode);
-                    _isConnected = false;
+                    error = "zkemkeeper.ZKEM COM class is not registered on this system. Please run 'regsvr32 zkemkeeper.dll' as Administrator.";
                     return false;
                 }
 
-                _isConnected = true;
-
-                if (password != 0)
-                {
-                    _zk.SetCommPassword(password);
-                }
-
+                _zk = Activator.CreateInstance(zkType);
                 return true;
             }
             catch (Exception ex)
             {
+                error = string.Format("Failed to instantiate ZKEM COM object: {0}", ex.Message);
+                return false;
+            }
+        }
+
+        public bool Connect(string ip, int port, int password, out int errorCode, out string errorMsg)
+        {
+            errorCode = 0;
+            errorMsg = "";
+            _ip = ip;
+            _port = port;
+            _password = password;
+
+            string instError;
+            if (!CreateZkInstance(out instError))
+            {
+                errorMsg = instError;
+                return false;
+            }
+
+            try
+            {
+                bool connected = _zk.Connect_Net(ip, port);
+                if (connected)
+                {
+                    _isConnected = true;
+                    if (password != 0)
+                    {
+                        try { _zk.SetCommPassword(password); } catch { }
+                    }
+                    return true;
+                }
+                else
+                {
+                    _isConnected = false;
+                    try { _zk.GetLastError(ref errorCode); } catch { }
+                    errorMsg = string.Format("Connect_Net failed for {0}:{1}. SDK Error Code: {2}", ip, port, errorCode);
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
                 _isConnected = false;
-                errorMsg = "Exception during connect: " + ex.Message;
+                errorMsg = string.Format("Exception connecting to {0}:{1}: {2}", ip, port, ex.Message);
                 return false;
             }
         }
@@ -85,15 +97,48 @@ namespace ZKFaceSync
         {
             if (_zk != null && _isConnected)
             {
-                try
-                {
-                    _zk.Disconnect();
-                }
-                catch { }
-                finally
-                {
-                    _isConnected = false;
-                }
+                try { _zk.Disconnect(); } catch { }
+                finally { _isConnected = false; }
+            }
+        }
+
+        public bool GetDeviceCapacity(out DeviceCapacityInfo info, out string errorMsg)
+        {
+            info = new DeviceCapacityInfo();
+            errorMsg = "";
+
+            if (!_isConnected || _zk == null)
+            {
+                errorMsg = "Device not connected.";
+                return false;
+            }
+
+            try
+            {
+                int userCount = 0, maxUsers = 0;
+                int faceCount = 0, maxFaces = 0;
+                int logCount = 0, maxLogs = 0;
+
+                try { _zk.GetDeviceStatus(_machineNumber, 2, ref userCount); } catch { }
+                try { _zk.GetDeviceStatus(_machineNumber, 1, ref maxUsers); } catch { }
+                try { _zk.GetDeviceStatus(_machineNumber, 21, ref faceCount); } catch { }
+                try { _zk.GetDeviceStatus(_machineNumber, 22, ref maxFaces); } catch { }
+                try { _zk.GetDeviceStatus(_machineNumber, 6, ref logCount); } catch { }
+                try { _zk.GetDeviceStatus(_machineNumber, 5, ref maxLogs); } catch { }
+
+                info.UserCount = userCount;
+                info.MaxUserCount = maxUsers > 0 ? maxUsers : 3000;
+                info.FaceCount = faceCount;
+                info.MaxFaceCount = maxFaces > 0 ? maxFaces : 1500;
+                info.LogCount = logCount;
+                info.MaxLogCount = maxLogs > 0 ? maxLogs : 100000;
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                errorMsg = "Exception getting device capacity: " + ex.Message;
+                return false;
             }
         }
 
@@ -261,14 +306,14 @@ namespace ZKFaceSync
                 if (!res)
                 {
                     try { _zk.GetLastError(ref errorCode); } catch { }
-                    errorMsg = string.Format("SSR_SetUserInfo failed. SDK Error: {0}", errorCode);
+                    errorMsg = string.Format("SSR_SetUserInfo failed for ID {0}. Error Code: {1}", enrollNumber, errorCode);
                     return false;
                 }
                 return true;
             }
             catch (Exception ex)
             {
-                errorMsg = "Exception writing user: " + ex.Message;
+                errorMsg = string.Format("Exception in SSR_SetUserInfo for ID {0}: {1}", enrollNumber, ex.Message);
                 return false;
             }
         }
@@ -290,14 +335,41 @@ namespace ZKFaceSync
                 if (!res)
                 {
                     try { _zk.GetLastError(ref errorCode); } catch { }
-                    errorMsg = string.Format("SetUserFaceStr failed. SDK Error: {0}", errorCode);
+                    errorMsg = string.Format("SetUserFaceStr failed for ID {0}, Index {1}. Error Code: {2}", enrollNumber, faceIndex, errorCode);
                     return false;
                 }
                 return true;
             }
             catch (Exception ex)
             {
-                errorMsg = "Exception writing face template: " + ex.Message;
+                errorMsg = string.Format("Exception in SetUserFaceStr for ID {0}: {1}", enrollNumber, ex.Message);
+                return false;
+            }
+        }
+
+        public bool VerifyUserAndFace(string enrollNumber, out bool userExists, out bool faceExists)
+        {
+            userExists = false;
+            faceExists = false;
+
+            if (!_isConnected || _zk == null) return false;
+
+            try
+            {
+                string name = "", pwd = "";
+                int priv = 0;
+                bool enabled = true;
+                userExists = _zk.SSR_GetUserInfo(_machineNumber, enrollNumber, out name, out pwd, out priv, out enabled);
+
+                string faceStr = "";
+                int faceLen = 0;
+                bool hasFace = _zk.GetUserFaceStr(_machineNumber, enrollNumber, 50, ref faceStr, ref faceLen);
+                faceExists = hasFace && faceLen > 0 && !string.IsNullOrEmpty(faceStr);
+
+                return userExists;
+            }
+            catch
+            {
                 return false;
             }
         }
@@ -306,29 +378,23 @@ namespace ZKFaceSync
         {
             if (_zk != null && _isConnected)
             {
-                try
-                {
-                    _zk.EnableDevice(_machineNumber, enable);
-                }
-                catch { }
+                try { _zk.EnableDevice(_machineNumber, enable); } catch { }
             }
         }
 
-        public void RefreshData()
+        public bool RefreshData()
         {
             if (_zk != null && _isConnected)
             {
-                try
-                {
-                    _zk.RefreshData(_machineNumber);
-                }
-                catch { }
+                try { return _zk.RefreshData(_machineNumber); } catch { return false; }
             }
+            return false;
         }
 
         public void Dispose()
         {
             Disconnect();
+            _zk = null;
         }
     }
 }

@@ -11,9 +11,10 @@ namespace ZKFaceSync
     public class MainForm : Form
     {
         private TextBox txtSrcIp, txtSrcPort, txtSrcPwd;
+        private ComboBox cmbTargetList;
         private TextBox txtTgtIp, txtTgtPort, txtTgtPwd;
-        private Button btnTestSrc, btnTestTgt, btnPreview, btnSync, btnSaveConfig, btnOpenLogs;
-        private Label lblStatSrcUsers, lblStatSrcFaces, lblStatTgtUsers, lblStatNew, lblStatUpdates, lblStatSkipped, lblStatSelected;
+        private Button btnTestSrc, btnTestTgt, btnPreview, btnSync, btnSaveConfig, btnOpenLogs, btnExportCsv;
+        private Label lblStatSrcUsers, lblStatSrcFaces, lblStatTgtUsers, lblStatNew, lblStatUpdates, lblStatSkipped, lblStatSelected, lblStatCapacity;
         private ProgressBar progressBar;
         private Label lblProgress;
         private DataGridView gridView;
@@ -36,8 +37,8 @@ namespace ZKFaceSync
         }
         private void InitializeComponent()
         {
-            this.Text = "ZK Face Data Sync Bridge v0.2 (Easy Time Pro <-> Easy Cafeteria)";
-            this.Size = new Size(1200, 840);
+            this.Text = "ZK Face Data Sync Bridge v0.3 (Easy Time Pro <-> Easy Cafeteria)";
+            this.Size = new Size(1220, 840);
             this.MinimumSize = new Size(1000, 700);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
@@ -52,7 +53,7 @@ namespace ZKFaceSync
             };
             Label lblTitle = new Label
             {
-                Text = "ZK FACE DATA SYNC BRIDGE v0.2",
+                Text = "ZK FACE DATA SYNC BRIDGE v0.3",
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 12F, FontStyle.Bold),
                 Location = new Point(15, 11),
@@ -60,7 +61,7 @@ namespace ZKFaceSync
             };
             Label lblSubTitle = new Label
             {
-                Text = "Source-of-Truth Biometric Face & Employee Synchronizer (Easy Time Pro  <->  Easy Cafeteria)",
+                Text = "Source-of-Truth Biometric Face Synchronizer (Easy Time Pro  <->  Easy Cafeteria)",
                 ForeColor = Color.FromArgb(170, 195, 230),
                 Font = new Font("Segoe UI", 8.5F),
                 Location = new Point(340, 15),
@@ -72,7 +73,7 @@ namespace ZKFaceSync
             Panel pnlConn = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 120,
+                Height = 122,
                 Padding = new Padding(15, 4, 15, 4),
                 BackColor = Color.FromArgb(244, 246, 249)
             };
@@ -81,7 +82,7 @@ namespace ZKFaceSync
             {
                 Text = "SOURCE DEVICE (Master / Easy Time Pro)",
                 Location = new Point(15, 3),
-                Size = new Size(550, 108),
+                Size = new Size(540, 112),
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 45, 70)
             };
@@ -111,29 +112,35 @@ namespace ZKFaceSync
 
             GroupBox grpTgt = new GroupBox
             {
-                Text = "TARGET DEVICE (Slave / Easy Cafeteria)",
-                Location = new Point(580, 3),
-                Size = new Size(575, 108),
+                Text = "TARGET DEVICE (Slave / Easy Cafeteria Terminals)",
+                Location = new Point(570, 3),
+                Size = new Size(620, 112),
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(30, 45, 70)
             };
-            grpTgt.Controls.Add(new Label { Text = "IP Address:", Location = new Point(12, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5F) });
-            txtTgtIp = new TextBox { Location = new Point(88, 23), Size = new Size(130, 23), Text = "10.205.37.20", Font = new Font("Segoe UI", 9F) };
+
+            grpTgt.Controls.Add(new Label { Text = "Terminal Preset:", Location = new Point(12, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5F) });
+            cmbTargetList = new ComboBox { Location = new Point(115, 23), Size = new Size(160, 23), DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbTargetList.SelectedIndexChanged += CmbTargetList_SelectedIndexChanged;
+            grpTgt.Controls.Add(cmbTargetList);
+
+            grpTgt.Controls.Add(new Label { Text = "IP:", Location = new Point(290, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5F) });
+            txtTgtIp = new TextBox { Location = new Point(315, 23), Size = new Size(110, 23), Text = "10.205.37.20", Font = new Font("Segoe UI", 9F) };
             grpTgt.Controls.Add(txtTgtIp);
 
-            grpTgt.Controls.Add(new Label { Text = "Port:", Location = new Point(230, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5F) });
-            txtTgtPort = new TextBox { Location = new Point(265, 23), Size = new Size(55, 23), Text = "4370", Font = new Font("Segoe UI", 9F) };
+            grpTgt.Controls.Add(new Label { Text = "Port:", Location = new Point(435, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5F) });
+            txtTgtPort = new TextBox { Location = new Point(470, 23), Size = new Size(50, 23), Text = "4370", Font = new Font("Segoe UI", 9F) };
             grpTgt.Controls.Add(txtTgtPort);
 
             grpTgt.Controls.Add(new Label { Text = "Password:", Location = new Point(12, 63), AutoSize = true, Font = new Font("Segoe UI", 8.5F) });
-            txtTgtPwd = new TextBox { Location = new Point(88, 60), Size = new Size(130, 23), Text = "0", PasswordChar = '*', Font = new Font("Segoe UI", 9F) };
+            txtTgtPwd = new TextBox { Location = new Point(115, 60), Size = new Size(95, 23), Text = "0", PasswordChar = '*', Font = new Font("Segoe UI", 9F) };
             grpTgt.Controls.Add(txtTgtPwd);
 
             btnTestTgt = new Button
             {
                 Text = "Test Target",
-                Location = new Point(230, 58),
-                Size = new Size(115, 28),
+                Location = new Point(220, 58),
+                Size = new Size(105, 28),
                 BackColor = Color.White,
                 Cursor = Cursors.Hand,
                 Font = new Font("Segoe UI", 8.5F)
@@ -144,8 +151,8 @@ namespace ZKFaceSync
             btnSaveConfig = new Button
             {
                 Text = "Save Config",
-                Location = new Point(355, 58),
-                Size = new Size(110, 28),
+                Location = new Point(335, 58),
+                Size = new Size(105, 28),
                 BackColor = Color.White,
                 Cursor = Cursors.Hand,
                 Font = new Font("Segoe UI", 8.5F)
@@ -167,7 +174,7 @@ namespace ZKFaceSync
             {
                 Text = "1. Compare & Preview Devices",
                 Location = new Point(15, 10),
-                Size = new Size(230, 40),
+                Size = new Size(220, 40),
                 BackColor = Color.FromArgb(0, 110, 220),
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
@@ -180,8 +187,8 @@ namespace ZKFaceSync
             btnSync = new Button
             {
                 Text = "2. Upload Selected to Target",
-                Location = new Point(255, 10),
-                Size = new Size(235, 40),
+                Location = new Point(245, 10),
+                Size = new Size(225, 40),
                 BackColor = Color.FromArgb(16, 130, 65),
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
@@ -192,19 +199,21 @@ namespace ZKFaceSync
             btnSync.FlatAppearance.BorderSize = 0;
             btnSync.Click += BtnSync_Click;
 
-            int badgeX = 505;
+            int badgeX = 480;
             lblStatSrcUsers = CreateBadgeLabel("Source: -", badgeX, 16, Color.FromArgb(45, 60, 80));
-            badgeX += 115;
+            badgeX += 105;
             lblStatSrcFaces = CreateBadgeLabel("Faces: -", badgeX, 16, Color.FromArgb(0, 100, 160));
-            badgeX += 105;
+            badgeX += 95;
             lblStatTgtUsers = CreateBadgeLabel("Target: -", badgeX, 16, Color.FromArgb(60, 60, 60));
-            badgeX += 105;
+            badgeX += 95;
+            lblStatCapacity = CreateBadgeLabel("Memory: -", badgeX, 16, Color.FromArgb(130, 60, 180));
+            badgeX += 120;
             lblStatNew = CreateBadgeLabel("New: -", badgeX, 16, Color.FromArgb(20, 120, 50));
-            badgeX += 90;
+            badgeX += 85;
             lblStatUpdates = CreateBadgeLabel("Updates: -", badgeX, 16, Color.FromArgb(180, 100, 0));
-            badgeX += 100;
+            badgeX += 95;
             lblStatSkipped = CreateBadgeLabel("Matched: -", badgeX, 16, Color.FromArgb(90, 90, 90));
-            badgeX += 105;
+            badgeX += 95;
             lblStatSelected = CreateBadgeLabel("Selected: 0", badgeX, 16, Color.FromArgb(15, 100, 170));
 
             pnlAction.Controls.Add(btnPreview);
@@ -212,6 +221,7 @@ namespace ZKFaceSync
             pnlAction.Controls.Add(lblStatSrcUsers);
             pnlAction.Controls.Add(lblStatSrcFaces);
             pnlAction.Controls.Add(lblStatTgtUsers);
+            pnlAction.Controls.Add(lblStatCapacity);
             pnlAction.Controls.Add(lblStatNew);
             pnlAction.Controls.Add(lblStatUpdates);
             pnlAction.Controls.Add(lblStatSkipped);
@@ -227,7 +237,7 @@ namespace ZKFaceSync
             progressBar = new ProgressBar
             {
                 Dock = DockStyle.Top,
-                Height = 12,
+                Height = 11,
                 Style = ProgressBarStyle.Continuous
             };
             lblProgress = new Label
@@ -253,37 +263,50 @@ namespace ZKFaceSync
             Label lblSel = new Label { Text = "Select Upload Items:", Location = new Point(10, 10), AutoSize = true, Font = new Font("Segoe UI", 8.5F, FontStyle.Bold) };
             pnlToolbar.Controls.Add(lblSel);
 
-            btnSelectAllChanges = new Button { Text = "Select All Changes", Location = new Point(140, 6), Size = new Size(130, 26), BackColor = Color.FromArgb(235, 245, 255), Font = new Font("Segoe UI", 8F, FontStyle.Bold) };
+            btnSelectAllChanges = new Button { Text = "Select All Changes", Location = new Point(135, 6), Size = new Size(125, 26), BackColor = Color.FromArgb(235, 245, 255), Font = new Font("Segoe UI", 8F, FontStyle.Bold) };
             btnSelectAllChanges.Click += (s, e) => SetSelectionFilter(p => p.Action != ActionType.SkipUnchanged);
             pnlToolbar.Controls.Add(btnSelectAllChanges);
 
-            btnSelectOnlyNew = new Button { Text = "Select Only New Users", Location = new Point(275, 6), Size = new Size(150, 26), BackColor = Color.FromArgb(235, 250, 238), Font = new Font("Segoe UI", 8F, FontStyle.Bold) };
+            btnSelectOnlyNew = new Button { Text = "Select Only New Users", Location = new Point(265, 6), Size = new Size(145, 26), BackColor = Color.FromArgb(235, 250, 238), Font = new Font("Segoe UI", 8F, FontStyle.Bold) };
             btnSelectOnlyNew.Click += (s, e) => SetSelectionFilter(p => !p.TargetExists);
             pnlToolbar.Controls.Add(btnSelectOnlyNew);
 
-            btnSelectOnlyUpdates = new Button { Text = "Select Face Updates", Location = new Point(430, 6), Size = new Size(140, 26), BackColor = Color.FromArgb(255, 248, 230), Font = new Font("Segoe UI", 8F, FontStyle.Bold) };
+            btnSelectOnlyUpdates = new Button { Text = "Select Face Updates", Location = new Point(415, 6), Size = new Size(135, 26), BackColor = Color.FromArgb(255, 248, 230), Font = new Font("Segoe UI", 8F, FontStyle.Bold) };
             btnSelectOnlyUpdates.Click += (s, e) => SetSelectionFilter(p => p.Action == ActionType.UpdateFace);
             pnlToolbar.Controls.Add(btnSelectOnlyUpdates);
 
-            btnSelectAll = new Button { Text = "Check All", Location = new Point(575, 6), Size = new Size(75, 26), BackColor = Color.White, Font = new Font("Segoe UI", 8F) };
+            btnSelectAll = new Button { Text = "Check All", Location = new Point(555, 6), Size = new Size(70, 26), BackColor = Color.White, Font = new Font("Segoe UI", 8F) };
             btnSelectAll.Click += (s, e) => SetSelectionFilter(p => true);
             pnlToolbar.Controls.Add(btnSelectAll);
 
-            btnDeselectAll = new Button { Text = "Uncheck All", Location = new Point(655, 6), Size = new Size(85, 26), BackColor = Color.White, Font = new Font("Segoe UI", 8F) };
+            btnDeselectAll = new Button { Text = "Uncheck All", Location = new Point(630, 6), Size = new Size(80, 26), BackColor = Color.White, Font = new Font("Segoe UI", 8F) };
             btnDeselectAll.Click += (s, e) => SetSelectionFilter(p => false);
             pnlToolbar.Controls.Add(btnDeselectAll);
 
-            Label lblView = new Label { Text = "Filter View:", Location = new Point(750, 10), AutoSize = true, Font = new Font("Segoe UI", 8.5F, FontStyle.Bold) };
+            btnExportCsv = new Button
+            {
+                Text = "Export to Excel/CSV",
+                Location = new Point(715, 6),
+                Size = new Size(135, 26),
+                BackColor = Color.FromArgb(230, 245, 235),
+                ForeColor = Color.FromArgb(20, 100, 40),
+                Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btnExportCsv.Click += BtnExportCsv_Click;
+            pnlToolbar.Controls.Add(btnExportCsv);
+
+            Label lblView = new Label { Text = "Filter:", Location = new Point(855, 10), AutoSize = true, Font = new Font("Segoe UI", 8.5F, FontStyle.Bold) };
             pnlToolbar.Controls.Add(lblView);
 
-            cmbFilterView = new ComboBox { Location = new Point(825, 7), Size = new Size(145, 23), DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbFilterView = new ComboBox { Location = new Point(895, 7), Size = new Size(130, 23), DropDownStyle = ComboBoxStyle.DropDownList };
             cmbFilterView.Items.AddRange(new object[] { "Show All Users", "New Users Only", "Face Updates Only", "Selected Only", "Already Matched" });
             cmbFilterView.SelectedIndex = 0;
             cmbFilterView.SelectedIndexChanged += (s, e) => FilterGrid();
             pnlToolbar.Controls.Add(cmbFilterView);
 
-            pnlToolbar.Controls.Add(new Label { Text = "Search:", Location = new Point(980, 10), AutoSize = true, Font = new Font("Segoe UI", 8.5F) });
-            txtSearch = new TextBox { Location = new Point(1040, 7), Size = new Size(110, 23) };
+            pnlToolbar.Controls.Add(new Label { Text = "Search:", Location = new Point(1030, 10), AutoSize = true, Font = new Font("Segoe UI", 8.5F) });
+            txtSearch = new TextBox { Location = new Point(1080, 7), Size = new Size(110, 23) };
             txtSearch.TextChanged += (s, e) => FilterGrid();
             pnlToolbar.Controls.Add(txtSearch);
             gridView = new DataGridView
@@ -307,7 +330,7 @@ namespace ZKFaceSync
             DataGridViewCheckBoxColumn colChk = new DataGridViewCheckBoxColumn
             {
                 Name = "ColSelect",
-                HeaderText = "✔ Upload",
+                HeaderText = "Upload",
                 FillWeight = 25,
                 ReadOnly = false
             };
@@ -368,7 +391,7 @@ namespace ZKFaceSync
             };
             btnOpenLogs = new Button
             {
-                Text = "📂 Open Logs Folder",
+                Text = "Open Logs Folder",
                 Location = new Point(270, 0),
                 Size = new Size(135, 24),
                 BackColor = Color.White,
@@ -442,9 +465,7 @@ namespace ZKFaceSync
             txtSrcPort.Text = _config.Source.Port.ToString();
             txtSrcPwd.Text = _config.Source.Password.ToString();
 
-            txtTgtIp.Text = _config.Target.Ip;
-            txtTgtPort.Text = _config.Target.Port.ToString();
-            txtTgtPwd.Text = _config.Target.Password.ToString();
+            PopulateTargetDropdown();
 
             _syncEngine.OnProgress += (cur, tot, msg) =>
             {
@@ -475,11 +496,41 @@ namespace ZKFaceSync
             };
         }
 
+        private void PopulateTargetDropdown()
+        {
+            cmbTargetList.Items.Clear();
+            if (_config.Targets != null && _config.Targets.Count > 0)
+            {
+                foreach (var t in _config.Targets)
+                {
+                    cmbTargetList.Items.Add(t);
+                }
+                cmbTargetList.SelectedIndex = 0;
+            }
+            else
+            {
+                var def = new TargetDeviceConfig { Name = "Cafeteria 1", Ip = _config.Target.Ip, Port = _config.Target.Port, Password = _config.Target.Password };
+                cmbTargetList.Items.Add(def);
+                cmbTargetList.SelectedIndex = 0;
+            }
+        }
+
+        private void CmbTargetList_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            var sel = cmbTargetList.SelectedItem as TargetDeviceConfig;
+            if (sel != null)
+            {
+                txtTgtIp.Text = sel.Ip;
+                txtTgtPort.Text = sel.Port.ToString();
+                txtTgtPwd.Text = sel.Password.ToString();
+            }
+        }
+
         private void AddPlanRowToGrid(SyncPlanItem item)
         {
-            string srcFaceStr = item.SourceHasFace ? string.Format("✔ YES ({0}b)", item.SourceFaceLength) : "✖ NO";
-            string tgtStatusStr = !item.TargetExists ? "❌ NOT IN TARGET (NEW)" : (item.TargetHasFace ? "✔ PRESENT" : "⚠ MISSING FACE");
-            string tgtFaceStr = !item.TargetExists ? "―" : (item.TargetHasFace ? string.Format("✔ YES ({0}b)", item.TargetFaceLength) : "✖ NONE");
+            string srcFaceStr = item.SourceHasFace ? string.Format("YES ({0}b)", item.SourceFaceLength) : "NO";
+            string tgtStatusStr = !item.TargetExists ? "NOT IN TARGET (NEW)" : (item.TargetHasFace ? "PRESENT" : "MISSING FACE");
+            string tgtFaceStr = !item.TargetExists ? "-" : (item.TargetHasFace ? string.Format("YES ({0}b)", item.TargetFaceLength) : "NONE");
 
             int rowIdx = gridView.Rows.Add(
                 item.IsSelected,
@@ -567,7 +618,7 @@ namespace ZKFaceSync
             }
 
             lblStatSelected.Text = string.Format("Selected: {0}", count);
-            btnSync.Text = string.Format("⚡ 2. Upload {0} Selected to Target", count);
+            btnSync.Text = string.Format("2. Upload {0} Selected to Target", count);
             btnSync.Enabled = (count > 0);
         }
 
@@ -613,6 +664,14 @@ namespace ZKFaceSync
             if (int.TryParse(txtTgtPort.Text.Trim(), out port)) _config.Target.Port = port;
             if (int.TryParse(txtTgtPwd.Text.Trim(), out pwd)) _config.Target.Password = pwd;
 
+            var sel = cmbTargetList.SelectedItem as TargetDeviceConfig;
+            if (sel != null)
+            {
+                sel.Ip = _config.Target.Ip;
+                sel.Port = _config.Target.Port;
+                sel.Password = _config.Target.Password;
+            }
+
             ConfigManager.Save(_config, "config.json");
         }
 
@@ -636,6 +695,34 @@ namespace ZKFaceSync
             }
         }
 
+        private void BtnExportCsv_Click(object sender, EventArgs e)
+        {
+            if (_currentPlan == null || _currentPlan.Count == 0)
+            {
+                MessageBox.Show("Please run '1. Compare & Preview Devices' first to load data before exporting.", "No Data to Export", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using (var sfd = new SaveFileDialog())
+            {
+                sfd.Filter = "CSV Spreadsheet (*.csv)|*.csv|All Files (*.*)|*.*";
+                sfd.FileName = string.Format("ZKFaceSync_Export_{0}.csv", DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+                if (sfd.ShowDialog() == DialogResult.OK)
+                {
+                    bool ok = SyncEngine.ExportToCsv(_currentPlan, sfd.FileName);
+                    if (ok)
+                    {
+                        var res = MessageBox.Show(string.Format("Successfully exported {0} records to:\n{1}\n\nWould you like to open the exported file now?", _currentPlan.Count, sfd.FileName),
+                            "Export Successful", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                        if (res == DialogResult.Yes)
+                        {
+                            try { Process.Start(sfd.FileName); } catch { }
+                        }
+                    }
+                }
+            }
+        }
+
         private void BtnTestSrc_Click(object sender, EventArgs e)
         {
             SaveConfigFromForm();
@@ -647,12 +734,16 @@ namespace ZKFaceSync
                     int err;
                     string errMsg;
                     bool ok = dev.Connect(_config.Source.Ip, _config.Source.Port, _config.Source.Password, out err, out errMsg);
+                    DeviceCapacityInfo cap = null;
+                    if (ok) dev.GetDeviceCapacity(out cap, out errMsg);
+
                     this.BeginInvoke((Action)(() =>
                     {
                         btnTestSrc.Enabled = true;
                         if (ok)
                         {
-                            MessageBox.Show(string.Format("Source Device Connected Successfully!\nIP: {0}:{1}", _config.Source.Ip, _config.Source.Port), "Source Online", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            string capMsg = cap != null ? string.Format("\nCapacity: {0}/{1} Users | {2}/{3} Faces", cap.UserCount, cap.MaxUserCount, cap.FaceCount, cap.MaxFaceCount) : "";
+                            MessageBox.Show(string.Format("Source Device Connected Successfully!\nIP: {0}:{1}{2}", _config.Source.Ip, _config.Source.Port, capMsg), "Source Online", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
                         else
                         {
@@ -674,12 +765,20 @@ namespace ZKFaceSync
                     int err;
                     string errMsg;
                     bool ok = dev.Connect(_config.Target.Ip, _config.Target.Port, _config.Target.Password, out err, out errMsg);
+                    DeviceCapacityInfo cap = null;
+                    if (ok) dev.GetDeviceCapacity(out cap, out errMsg);
+
                     this.BeginInvoke((Action)(() =>
                     {
                         btnTestTgt.Enabled = true;
                         if (ok)
                         {
-                            MessageBox.Show(string.Format("Target Device Connected Successfully!\nIP: {0}:{1}", _config.Target.Ip, _config.Target.Port), "Target Online", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            if (cap != null)
+                            {
+                                lblStatCapacity.Text = string.Format("Memory: {0}/{1} ({2}%)", cap.FaceCount, cap.MaxFaceCount, cap.FacePercentage);
+                            }
+                            string capMsg = cap != null ? string.Format("\nCapacity: {0}/{1} Users | {2}/{3} Faces ({4}% Used)", cap.UserCount, cap.MaxUserCount, cap.FaceCount, cap.MaxFaceCount, cap.FacePercentage) : "";
+                            MessageBox.Show(string.Format("Target Device Connected Successfully!\nIP: {0}:{1}{2}", _config.Target.Ip, _config.Target.Port, capMsg), "Target Online", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
                         else
                         {
@@ -726,6 +825,15 @@ namespace ZKFaceSync
                             MessageBox.Show("Target connect error: " + errMsg, "Connection Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         }));
                         return;
+                    }
+
+                    DeviceCapacityInfo cap;
+                    if (tgtDev.GetDeviceCapacity(out cap, out errMsg))
+                    {
+                        this.BeginInvoke((Action)(() =>
+                        {
+                            lblStatCapacity.Text = string.Format("Memory: {0}/{1} ({2}%)", cap.FaceCount, cap.MaxFaceCount, cap.FacePercentage);
+                        }));
                     }
 
                     List<SyncPlanItem> plan;
@@ -784,8 +892,8 @@ namespace ZKFaceSync
 
             string confirmMsg = string.Format(
                 "Are you sure you want to upload {0} selected user(s) to Target Machine ({1}:{2})?\n\n" +
-                "• New Users to create: {3}\n" +
-                "• Face Updates to apply: {4}\n\n" +
+                "- New Users to create: {3}\n" +
+                "- Face Updates to apply: {4}\n\n" +
                 "Only employee profiles and biometric face templates will be created/updated.",
                 selectedCount, _config.Target.Ip, _config.Target.Port, newCount, updateCount);
 
@@ -794,7 +902,7 @@ namespace ZKFaceSync
 
             btnPreview.Enabled = false;
             btnSync.Enabled = false;
-            lblProgress.Text = "Uploading selected users to target machine...";
+            lblProgress.Text = "Uploading selected users to target machine & verifying in real-time...";
 
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -836,22 +944,33 @@ namespace ZKFaceSync
                         for (int i = 0; i < _currentPlan.Count && i < gridView.Rows.Count; i++)
                         {
                             var item = _currentPlan[i];
-                            gridView.Rows[i].Cells[7].Value = item.Status.ToString();
+                            string statusText = item.IsVerified ? "VERIFIED" : item.Status.ToString();
+                            gridView.Rows[i].Cells[7].Value = statusText;
                             gridView.Rows[i].Cells[8].Value = item.ResultDetails;
 
-                            if (item.Status == SyncItemStatus.Success)
-                                gridView.Rows[i].DefaultCellStyle.BackColor = Color.FromArgb(225, 255, 230);
+                            if (item.IsVerified)
+                            {
+                                gridView.Rows[i].DefaultCellStyle.BackColor = Color.FromArgb(220, 255, 230);
+                                gridView.Rows[i].Cells[7].Style.ForeColor = Color.FromArgb(0, 120, 40);
+                                gridView.Rows[i].Cells[7].Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+                            }
+                            else if (item.Status == SyncItemStatus.Success)
+                            {
+                                gridView.Rows[i].DefaultCellStyle.BackColor = Color.FromArgb(235, 255, 240);
+                            }
                             else if (item.Status == SyncItemStatus.Failed)
+                            {
                                 gridView.Rows[i].DefaultCellStyle.BackColor = Color.FromArgb(255, 230, 230);
+                            }
                         }
 
-                        lblProgress.Text = string.Format("UPLOAD FINISHED: {0} Uploaded, {1} Skipped, {2} Errors.",
-                            finalSum.Transferred, finalSum.Skipped, finalSum.Errors);
+                        lblProgress.Text = string.Format("UPLOAD & VERIFY FINISHED: {0} Transferred, {1} 100% Verified, {2} Errors.",
+                            finalSum.Transferred, finalSum.VerifiedCount, finalSum.Errors);
 
                         MessageBox.Show(
-                            string.Format("Upload to Target Machine Complete!\n\nUsers Transferred: {0}\nNew Users Created: {1}\nFaces Updated: {2}\nErrors: {3}",
-                                finalSum.Transferred, finalSum.NewUsers, finalSum.UpdatedFaces, finalSum.Errors),
-                            "Sync Complete", MessageBoxButtons.OK,
+                            string.Format("Upload to Target Machine Complete!\n\nUsers Transferred: {0}\n100% Verified on Target: {1}\nNew Users Created: {2}\nFaces Updated: {3}\nErrors: {4}",
+                                finalSum.Transferred, finalSum.VerifiedCount, finalSum.NewUsers, finalSum.UpdatedFaces, finalSum.Errors),
+                            "Sync & Verification Complete", MessageBoxButtons.OK,
                             finalSum.Errors > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
                     }));
                 }

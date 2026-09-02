@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace ZKFaceSync
 {
@@ -43,6 +44,7 @@ namespace ZKFaceSync
         Pending,
         InProgress,
         Success,
+        Verified,
         Skipped,
         Failed
     }
@@ -63,6 +65,7 @@ namespace ZKFaceSync
         public string ActionDescription { get; set; }
         public SyncItemStatus Status { get; set; }
         public string ResultDetails { get; set; }
+        public bool IsVerified { get; set; }
 
         public SyncPlanItem()
         {
@@ -72,6 +75,7 @@ namespace ZKFaceSync
             Status = SyncItemStatus.Pending;
             ResultDetails = "";
             ActionDescription = "";
+            IsVerified = false;
         }
     }
 
@@ -88,5 +92,51 @@ namespace ZKFaceSync
         public int SelectedCount { get; set; }
         public int Errors { get; set; }
         public int Transferred { get; set; }
+        public int VerifiedCount { get; set; }
+    }
+
+    public class DeviceCapacityInfo
+    {
+        public int UserCount { get; set; }
+        public int MaxUserCount { get; set; }
+        public int FaceCount { get; set; }
+        public int MaxFaceCount { get; set; }
+        public int LogCount { get; set; }
+        public int MaxLogCount { get; set; }
+
+        public int UserPercentage
+        {
+            get { return MaxUserCount > 0 ? (int)Math.Round((double)UserCount * 100 / MaxUserCount) : 0; }
+        }
+
+        public int FacePercentage
+        {
+            get { return MaxFaceCount > 0 ? (int)Math.Round((double)FaceCount * 100 / MaxFaceCount) : 0; }
+        }
+    }
+
+    public class TargetDeviceConfig
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public string Ip { get; set; }
+        public int Port { get; set; }
+        public int Password { get; set; }
+        public bool Enabled { get; set; }
+
+        public TargetDeviceConfig()
+        {
+            Id = "target_1";
+            Name = "Cafeteria Counter 1";
+            Ip = "10.205.37.20";
+            Port = 4370;
+            Password = 0;
+            Enabled = true;
+        }
+
+        public override string ToString()
+        {
+            return string.Format("{0} ({1}:{2})", Name, Ip, Port);
+        }
     }
 }

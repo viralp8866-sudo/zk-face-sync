@@ -30,6 +30,7 @@ namespace ZKFaceSync
             string configFile = "config.json";
             bool isPreview = false;
             bool isSync = false;
+            string exportCsvPath = null;
             string overrideSrcIp = null;
             string overrideTgtIp = null;
 
@@ -48,6 +49,10 @@ namespace ZKFaceSync
                 else if (a == "--sync" || a == "-s")
                 {
                     isSync = true;
+                }
+                else if (a == "--export-csv" && i + 1 < args.Length)
+                {
+                    exportCsvPath = args[++i];
                 }
                 else if (a == "--config" && i + 1 < args.Length)
                 {
@@ -101,6 +106,13 @@ namespace ZKFaceSync
                 }
                 Console.WriteLine("[+] Target Device CONNECTED.");
 
+                DeviceCapacityInfo cap;
+                if (tgtDev.GetDeviceCapacity(out cap, out errMsg))
+                {
+                    Console.WriteLine(string.Format("[i] Target Storage: {0}/{1} Users | {2}/{3} Faces ({4}% Used)",
+                        cap.UserCount, cap.MaxUserCount, cap.FaceCount, cap.MaxFaceCount, cap.FacePercentage));
+                }
+
                 List<SyncPlanItem> plan;
                 Dictionary<string, UserRecord> userCache;
                 SyncSummary summary;
@@ -117,7 +129,7 @@ namespace ZKFaceSync
                 }
 
                 Console.WriteLine("---------------------------------------------------------------");
-                Console.WriteLine(string.Format("PREVIEW SUMMARY:\n  Source Users: {0} (Faces: {1})\n  Target Users: {2} (Faces: {3})\n  New Users to Create: {4}\n  Face Updates: {5}\n  Profile Updates: {6}\n  Skipped (Unchanged): {7}",
+                Console.WriteLine(string.Format("PREVIEW SUMMARY:\n  Source Users: {0} (Faces: {1})\n  Target Users: {2} (Faces: {3})\n  New Users to Create: {4}\n  Face Updates: {5}\n  Profile Updates: {6}\n  Skipped: {7}",
                     summary.SourceUserCount, summary.SourceFaceCount, summary.TargetUserCount, summary.TargetFaceCount,
                     summary.NewUsers, summary.UpdatedFaces, summary.UpdatedProfiles, summary.Skipped));
                 Console.WriteLine("---------------------------------------------------------------");
@@ -132,19 +144,25 @@ namespace ZKFaceSync
                     }
                 }
 
+                if (!string.IsNullOrEmpty(exportCsvPath))
+                {
+                    SyncEngine.ExportToCsv(plan, exportCsvPath);
+                    Console.WriteLine(string.Format("[+] Exported CSV to: {0}", exportCsvPath));
+                }
+
                 if (isSync)
                 {
-                    Console.WriteLine("\n[*] Executing Synchronization...");
+                    Console.WriteLine("\n[*] Executing Synchronization & Post-Upload Verification...");
                     SyncSummary finalSum;
                     engine.ExecuteSync(plan, srcDev, tgtDev, userCache, out finalSum);
                     Console.WriteLine();
 
                     Console.WriteLine("---------------------------------------------------------------");
-                    Console.WriteLine(string.Format("SYNC EXECUTION FINISHED:\n  Transferred: {0}\n  New Users Created: {1}\n  Face Updates: {2}\n  Skipped: {3}\n  Errors: {4}",
-                        finalSum.Transferred, finalSum.NewUsers, finalSum.UpdatedFaces, finalSum.Skipped, finalSum.Errors));
+                    Console.WriteLine(string.Format("SYNC EXECUTION FINISHED:\n  Transferred: {0}\n  Verified on Target: {1}\n  New Users Created: {2}\n  Face Updates: {3}\n  Skipped: {4}\n  Errors: {5}",
+                        finalSum.Transferred, finalSum.VerifiedCount, finalSum.NewUsers, finalSum.UpdatedFaces, finalSum.Skipped, finalSum.Errors));
                     Console.WriteLine("===============================================================");
                 }
-                else if (!isPreview)
+                else if (!isPreview && string.IsNullOrEmpty(exportCsvPath))
                 {
                     Console.WriteLine("\n[i] Run with --sync to apply these changes, or launch GUI without arguments.");
                 }
@@ -154,9 +172,10 @@ namespace ZKFaceSync
         static void PrintUsage()
         {
             Console.WriteLine("Usage:");
-            Console.WriteLine("  ZKFaceSync.exe                     (Launch GUI Mode)");
-            Console.WriteLine("  ZKFaceSync.exe --preview           (Dry-Run CLI Preview)");
-            Console.WriteLine("  ZKFaceSync.exe --sync              (Execute CLI Sync)");
+            Console.WriteLine("  ZKFaceSync.exe                            (Launch GUI Mode)");
+            Console.WriteLine("  ZKFaceSync.exe --preview                  (Dry-Run CLI Preview)");
+            Console.WriteLine("  ZKFaceSync.exe --sync                     (Execute CLI Sync)");
+            Console.WriteLine("  ZKFaceSync.exe --export-csv <file.csv>    (Export to CSV Spreadsheet)");
             Console.WriteLine("  ZKFaceSync.exe --source <IP> --target <IP> --sync");
         }
     }
